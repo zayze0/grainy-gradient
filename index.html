@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Grainy Gradient Generator – Free 4K Backgrounds &amp; Wallpapers</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-vxwYhD+klLj+OUL4TqnIxHL/K/L6zJ1oPlnBZ2SPXrE='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-IVEZSDM8JulqVLjrWo1bPjfzC3qJqyxpJJ8sbIttbZg='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="Free online grainy gradient generator. Create liquid, noisy gradient backgrounds and wallpapers, bend them with a brush and download as 4K PNG or JPG. No sign-up, no watermark.">
 <meta name="robots" content="index,follow,max-image-preview:large">
@@ -370,6 +370,9 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stro
 const $=i=>document.getElementById(i);
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const MAXD=2048,MAXMAN=1400;
+/* Maßstab: Eine Einheit des Motivs ist 9/16 der langen Bildkante. Dadurch zeigen alle Formate das Motiv gleich groß,
+   und das Quadrat enthält 16:9 und 9:16 vollständig. */
+const unitOf=(w,h)=>Math.max(w,h)*9/16;
 /* ---------- Farben ---------- */
 const P=[
  ['Neon Candy','#0b0b0d 0,#0b0b0d 26,#1f7bf2 42,#f6e6bd 60,#f7418f 88'],
@@ -494,8 +497,8 @@ function shape(seed,flow){
 
 /* Zufallsformen vorab grob prüfen: alle Farben sollen vorkommen, ohne überdehnte Falten */
 function score(seed,flow,asp=16/9){
-  // Raster über den sichtbaren Ausschnitt des Formats (kurze Kante = 1)
-  const bw=Math.max(asp,1),bh=Math.max(1/asp,1),W=Math.max(13,Math.round(bw*12.4)),H=Math.max(13,Math.round(bh*12.4));
+  // Raster über den sichtbaren Ausschnitt des Formats (lange Kante = 16/9 Einheiten, siehe unitOf)
+  const bw=16/9*Math.min(asp,1),bh=16/9/Math.max(asp,1),W=Math.max(13,Math.round(bw*12.4)),H=Math.max(13,Math.round(bh*12.4));
   const{blobs,dabs}=shape(seed,flow),bins=[0,0,0,0,0],st=bw/W;let stretch=0,cross=0,row=[],prev=[];
   for(let y=0;y<H;y++){for(let x=0;x<W;x++){
     let a=((x+.5)/W-.5)*bw,b=((y+.5)/H-.5)*bh;
@@ -540,7 +543,7 @@ vec2 warp(vec2 p,int hi,int lo){
 const RD_POS=RD_WARP+`uniform usampler2D M;uniform int N,K;
 vec2 at(ivec2 c){return uintBitsToFloat(texelFetch(M,clamp(c,ivec2(0),textureSize(M,0)-1),0).xy);}
 vec2 pos(vec2 xy){
- float m=min(res.x,res.y);
+ float m=max(res.x,res.y)*.5625;   // wie unitOf()
  if(K==N&&K>0&&sc==vec2(1)&&fract(xy)==vec2(.5))return at(ivec2(xy));
  vec2 p=warp((xy-res*.5)/m/zoom,N,K);
  if(K==0)return p;
@@ -1157,10 +1160,10 @@ view.addEventListener('wheel',e=>{
 },{passive:false});
 
 /* Ring */
-const pos=e=>{const r=view.getBoundingClientRect(),m=Math.min(r.width,r.height)*S.zoom;return[(e.clientX-r.left-r.width/2)/m,-(e.clientY-r.top-r.height/2)/m]};
+const pos=e=>{const r=view.getBoundingClientRect(),m=unitOf(r.width,r.height)*S.zoom;return[(e.clientX-r.left-r.width/2)/m,-(e.clientY-r.top-r.height/2)/m]};
 function ring(e){
   brushAt={clientX:e.clientX,clientY:e.clientY};
-  const r=view.getBoundingClientRect(),q=stage.getBoundingClientRect(),d=2*S.brush*Math.min(r.width,r.height);
+  const r=view.getBoundingClientRect(),q=stage.getBoundingClientRect(),d=2*S.brush*unitOf(r.width,r.height);
   brush.style.cssText=`display:block;width:${d}px;height:${d}px;transform:translate(${e.clientX-q.left-d/2}px,${e.clientY-q.top-d/2}px)`;
 }
 function brushHide(){brushAt=null;brush.style.display='none'}
@@ -1606,13 +1609,13 @@ glassAll.forEach(e=>glassSize.observe(e));
 new ResizeObserver(place).observe(view);addEventListener('resize',place);place();
 /* ---------- Umgebungslicht und Formatwechsel ----------
    Beide zeigen dasselbe größere Bild rund um die Mitte des Motivs, unabhängig vom Format:
-   WIDE kurze Bildkanten breit und hoch. 16:9 und 9:16 sind Ausschnitte daraus (1,78), der Rest ist Luft zum Nachfedern. */
+   WIDE Einheiten breit und hoch (siehe unitOf). Alle Formate sind Ausschnitte daraus (höchstens 1,78), der Rest ist Luft zum Nachfedern. */
 const WIDE=1.9;
 let ambR=null,morphR=null,morphRun=null;
 function wideDraw(rend,edge,cell){
   if(rend?.gl.isContextLost()){rend.free(false);rend=null}
   rend??=Renderer(document.createElement('canvas'));if(!rend)return null;
-  rend.size(edge,edge);rend.shape({...S,zoom:S.zoom/WIDE});rend.color({...S,cell});return rend;
+  rend.size(edge,edge);rend.shape({...S,zoom:S.zoom*16/9/WIDE});rend.color({...S,cell});return rend;
 }
 /* Umgebungslicht: immer der 16:9-Ausschnitt, damit es beim Formatwechsel stehen bleibt */
 let ambKey='';
@@ -1626,12 +1629,12 @@ function ambPaint(){
 /* Rahmen, der während der Bewegung über dem Bild liegt und das größere Bild beschneidet */
 const morphBox=Object.assign(document.createElement('div'),{id:'morph',hidden:true});stage.append(morphBox);
 const morphCalm=matchMedia('(prefers-reduced-motion:reduce)');
-const morphRect=()=>({x:glassView.x-stage.offsetLeft,y:glassView.y-stage.offsetTop,w:glassView.w,h:glassView.h});
+const morphRect=()=>({x:glassView.x-stage.offsetLeft,y:glassView.y-stage.offsetTop,w:glassView.w,h:glassView.h,u:unitOf(glassView.w,glassView.h)});
 // Feder: gut eine halbe Sekunde, schwingt 1,5 % über
 const morphEase=t=>{const z=.8,o=12,d=o*Math.sqrt(1-z*z);return 1-Math.exp(-z*o*t)*(Math.cos(d*t)+z*o/d*Math.sin(d*t))};
 function morphSet(run,q){
-  const{a,b}=run,m=k=>a[k]+(b[k]-a[k])*q,w=m('w'),h=m('h'),u=Math.min(w,h);
-  run.now={x:m('x'),y:m('y'),w,h};
+  const{a,b}=run,m=k=>a[k]+(b[k]-a[k])*q,w=m('w'),h=m('h'),u=m('u');
+  run.now={x:m('x'),y:m('y'),w,h,u};
   morphBox.style.cssText=`width:${w}px;height:${h}px;transform:translate(${run.now.x}px,${run.now.y}px)`;
   run.cv.style.transform=`translate(-50%,-50%) scale(${u/run.unit})`;
 }
@@ -1647,7 +1650,7 @@ const morphKey=()=>JSON.stringify([S.seed,S.flow,S.zoom,S.con,S.grain,S.cell,S.r
 const MORPH_EDGE=1600;
 let morphHas='',morphT=0;
 function morphReady(){
-  const side=Math.min(stage.clientWidth,stage.clientHeight),d=Math.min(devicePixelRatio||1,2);
+  const W=stage.clientWidth,H=stage.clientHeight,side=Math.max(Math.min(W/16*9,H),Math.min(H/16*9,W)),d=Math.min(devicePixelRatio||1,2);
   const edge=clamp(Math.round(side*WIDE*d),64,MORPH_EDGE),key=morphKey()+edge;
   if(key!==morphHas||!morphR||morphR.gl.isContextLost()){
     morphR=wideDraw(morphR,edge,S.cell*Math.max(view.width,view.height)/edge);morphHas=morphR?key:'';morphR?.gl.flush();
@@ -1662,7 +1665,7 @@ function morph(apply){
   if(!R||busy||morphCalm.matches||!from.w){apply();return}
   morphStop();glassGlide();
   apply();place();
-  const b=morphRect(),unit=Math.max(Math.min(from.w,from.h),Math.min(b.w,b.h));
+  const b=morphRect(),unit=Math.max(from.u,b.u);
   if(!morphReady())return;
   const cv=morphR.gl.canvas,run=morphRun={a:from,b,unit,cv,raf:0,key:morphKey()};
   cv.style.width=cv.style.height=unit*WIDE+'px';morphBox.replaceChildren(cv);
