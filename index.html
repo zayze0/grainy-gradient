@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Grainy Gradient Generator – Free 4K Backgrounds &amp; Wallpapers</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-0FRUOFd9cKsGQgvOuCMVhobpLdMSS/ZujZl1PbuUyIs='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Ga7oA6eKjEnn//cbQYIWa5QKKMIauVR+IcoHUII28aI='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="Free online grainy gradient generator. Create liquid, noisy gradient backgrounds and wallpapers, bend them with a brush and download as 4K PNG or JPG. No sign-up, no watermark.">
 <meta name="robots" content="index,follow,max-image-preview:large">
@@ -208,6 +208,13 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stro
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 /* Niedriges Querformat: Panels stehen neben den Kapseln statt darüber */
 @media(max-height:480px) and (min-aspect-ratio:1/1){.pop.low,#p-ex{top:auto;bottom:calc(var(--by) + 62px);left:auto;right:calc(var(--ix) + 62px);margin:0;max-height:calc(100dvh - var(--by) - 76px)}}
+/* Formatwechsel */
+#morph{position:absolute;left:0;top:0;overflow:hidden;border-radius:var(--vr);box-shadow:0 20px 70px rgba(0,0,0,.32);pointer-events:none;will-change:transform,width}
+#morph[hidden]{display:none}
+#morph canvas{position:absolute;left:50%;top:50%}
+#morph.out{opacity:0;box-shadow:none;transition:opacity .2s}
+.glide #hist,.glide #ex,.glide #dock,.glide #dice,.glide .pop{transition:--ink .5s,--dim .5s,--paper .5s,--fill .5s,--fill2 .5s,--well .5s,--hair .5s,--tint .5s,--bri .5s,opacity .22s,scale .45s var(--spring),left .55s var(--ease),right .55s var(--ease),top .55s var(--ease),bottom .55s var(--ease),display .22s allow-discrete}
+.glide #view{transition:none}
 /* ---------- Farb-Panel ---------- */
 #presets button{position:relative}
 #presets button::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:2px solid var(--ink);opacity:0;scale:.86;transition:opacity .2s,scale .3s var(--spring);pointer-events:none}
@@ -351,7 +358,6 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stro
     <label><input type="radio" name="type" id="t1" value="png">PNG</label>
     <label><input type="radio" name="type" id="t2" value="jpg">JPG</label>
   </fieldset>
-  <div id="exportX"></div>
   <button class="pill" id="save" aria-label="In 4K sichern"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-save"/></svg>4K</button>
   <div id="out" hidden></div>
 </section>
@@ -781,7 +787,7 @@ function paint(){
   raf=0;if(!R||busy)return;
   if(stateLate){stateLate=false;fit()}
   if(dirtyS)R.shape(S);
-  if(dirtyS||dirtyC){R.color(S);amb.drawImage(view,0,0,48,30)}
+  if(dirtyS||dirtyC){if(morphRun&&morphRun.key!==morphKey())morphStop();R.color(S);ambPaint()}
   dirtyS=dirtyC=false;
 }
 function draw(s){if(s)dirtyS=true;dirtyC=true;if(!raf)raf=requestAnimationFrame(paint)}
@@ -829,8 +835,9 @@ function go(d){
   const old=S;at+=d;const e=hist[at];e.key='';
   S=stateSeen={...JSON.parse(e.j),man:e.man.slice()};
   if(old.man.length!==S.man.length||old.man.some((m,i)=>m!==S.man[i])||[...new Set([...Object.keys(old),...Object.keys(S)])].some(k=>k!=='man'&&!stateColorOnly.has(k)&&JSON.stringify(old[k])!==JSON.stringify(S[k])))dirtyS=true;
-  dirtyC=true;stateStore();ui();fit();
-  if(dirtyC)draw(dirtyS);
+  dirtyC=true;stateStore();ui();
+  const show=()=>{fit();if(dirtyC)draw(dirtyS)};
+  if(old.fmt!==S.fmt)morph(show);else show();
 }
 /* ---------- Bedienung ---------- */
 const newShape=()=>{S.seed=goodSeed();S.man=[]},newCol=()=>{S.stops=randomColors();sel=1};
@@ -922,7 +929,7 @@ for(const g of['p-form','p-grain'])$(g).addEventListener('dblclick',e=>{const r=
 $('rgb').onchange=e=>{S.rgb=e.target.checked;draw();commit()};
 $('p-ex').addEventListener('change',e=>{   // delegiert: gilt auch für später ergänzte Optionen
   const{name,value}=e.target;if(name!=='fmt'&&name!=='type')return;
-  S[name]=value;if(name==='fmt'){dirtyS=dirtyC=true;fit();if(dirtyS)draw(true)}
+  S[name]=value;if(name==='fmt'){dirtyS=dirtyC=true;morph(()=>{fit();if(dirtyS)draw(true)})}
   commit();
 });
 /* ---------- Farb-Panel: Verlauf bearbeiten ---------- */
@@ -1324,10 +1331,6 @@ addEventListener('keyup',e=>{if(e.key==='Alt'){brushSetAlt(false);if(brushStroke
 /* ---------- Export ----------
    Ablauf: Zustand einfrieren -> in eigener Zeichenfläche rendern -> kodieren -> ausliefern.
    Die Vorschau hat ihren eigenen GL-Kontext und bleibt dabei lebendig, deshalb wird `busy` nicht gesetzt. */
-const EXPORT_EDGE={hd:1920,'4k':3840},EXPORT_NAME={hd:'1080','4k':'4K'};
-S.size??='4k';
-$('exportX').innerHTML=`<fieldset class="seg" aria-label="Größe">${Object.keys(EXPORT_EDGE).map(k=>
-  `<label><input type="radio" name="size" value="${k}">${EXPORT_NAME[k]}</label>`).join('')}</fieldset>`;
 /* Sichtbar gibt es nur Symbole und Ziffern; Worte stehen allein in aria-label und in der verborgenen Statusmeldung. */
 const exportSvg=(cls,paths,box='0 0 24 24')=>`<svg class="i ${cls}" viewBox="${box}" aria-hidden="true">${paths}</svg>`;
 $('save').innerHTML=
@@ -1346,24 +1349,14 @@ let exportRun=null;    // laufender Export: {cancelled, phase, t0}
 let exportKept=null;   // fertiges, noch nicht gesichertes Bild: {key, blob}
 let exportShown=null;  // ObjectURL des Bildes in #out
 
-/* Größe */
-const exportSize=s=>EXPORT_EDGE[s.size]?s.size:'4k';   // auch für alte Stände mit 8K
-function exportDims(s){
-  const[w,h]=s.fmt.split('x').map(Number),k=EXPORT_EDGE[exportSize(s)]/Math.max(w,h);
-  return[Math.round(w*k),Math.round(h*k)];
-}
-function exportSync(){
-  const size=exportSize(S);
-  document.querySelectorAll('[name=size]').forEach(x=>x.checked=x.value===size);
-  if(!exportRun&&!['done','fail'].includes($('save').dataset.state))exportButton();
-}
-document.querySelectorAll('[name=size]').forEach(x=>x.onchange=()=>{S.size=x.value;commit()});
-const exportBaseUi=ui;ui=()=>{exportBaseUi();exportSync()};   // auch nach Zurück/Vor passend
+const exportDims=s=>s.fmt.split('x').map(Number);   // immer 4K, lange Kante 3840
+function exportSync(){if(!exportRun&&!['done','fail'].includes($('save').dataset.state))exportButton()}
+const exportBaseUi=ui;ui=()=>{exportBaseUi();exportSync()};
 
 /* Knopf: idle (Pfeil), run (X, Klick bricht ab), wait (Pfeil pulsiert), done (Haken), fail (Ausrufezeichen) */
 let exportBack;   // Rückkehr von Haken/Ausrufezeichen zum Ruhezustand
 function exportButton(state='idle',p=0){
-  const b=$('save'),name=EXPORT_NAME[exportSize(S)];
+  const b=$('save'),name='4K';
   clearTimeout(exportBack);
   if(state==='done'||state==='fail')exportBack=setTimeout(exportButton,1600);
   b.dataset.state=state;b.style.setProperty('--done',p);
@@ -1421,10 +1414,10 @@ function exportShow(blob){   // kein Download möglich: Bild zum Selbstsichern z
 const EXPORT_TEXT={
   cancelled:'Export abgebrochen.',
   no_webgl:'Der Export braucht WebGL 2. Bitte einen aktuellen Browser verwenden.',
-  gpu_memory:'Der Grafikspeicher reicht nicht. Bitte eine kleinere Größe wählen oder andere Tabs schließen.',
+  gpu_memory:'Der Grafikspeicher reicht nicht. Bitte andere Tabs schließen.',
   declined:'Nicht gesichert. Das Bild ist noch bereit.',
   rate_limited:'Es ist noch eine Anfrage offen oder es waren zu viele. Kurz warten, dann erneut sichern.',
-  too_large:'Die Datei ist hier zu groß. Bitte JPG oder eine kleinere Größe wählen.',
+  too_large:'Die Datei ist hier zu groß. Bitte JPG wählen.',
   host_unavailable:'Diese App kann keine Dateien sichern. Bitte im Browser oder am Computer öffnen.',
   extension_not_enabled:'Dieser Dateityp ist hier gesperrt.',
   rejected_extension:'Dieser Dateityp ist hier gesperrt.',
@@ -1469,10 +1462,8 @@ $('save').onclick=async e=>{
     if(!EXPORT_TEXT[e?.code])console.error(e);
     exportTell(EXPORT_TEXT[e?.code]||'Export fehlgeschlagen. Bitte erneut versuchen.');
     if(!['declined','cancelled'].includes(e?.code))end='fail';   // Nein und Abbruch: still zurück
-    $('exportX').classList.toggle('x-shake',['gpu_memory','too_large'].includes(e?.code));   // zeigt, was zu ändern ist
   }finally{exportRun=null;exportButton(end)}
 };
-$('exportX').addEventListener('animationend',()=>$('exportX').classList.remove('x-shake'));
 new MutationObserver(()=>{if($('p-ex').hidden)exportClear();else{exportPreload();exportSync()}}).observe($('p-ex'),{attributes:true,attributeFilter:['hidden']});
 /* ---------- Liquid Glass ----------
    1. Linse am Rand (nur Chromium), 2. Lage der Kapseln zum Bild,
@@ -1516,6 +1507,10 @@ function place(){
   set('--dx',$('dock').offsetWidth/2-22);
   glassLook();
 }
+
+/* Kapseln gleiten nur nach einem Formatwechsel an ihren neuen Platz, nicht beim Ziehen am Fenster */
+let glassGlideT=0;
+function glassGlide(){document.body.classList.add('glide');clearTimeout(glassGlideT);glassGlideT=setTimeout(()=>document.body.classList.remove('glide'),800)}
 
 /* 3. Tönung: so klar wie möglich, so dicht wie für 4,5:1 nötig */
 const glassScene=document.createElement('canvas').getContext('2d',{willReadFrequently:true}),glassCell=8;
@@ -1593,7 +1588,7 @@ new MutationObserver(glide).observe($('dock'),{subtree:true,attributes:true,attr
 /* Popover: Ursprung auf die Mitte des Auslösers legen, Ton vor dem ersten Bild setzen */
 const glassPop=new MutationObserver(ms=>{
   for(const{target:p}of ms){
-    if(p.hidden)continue;
+    if(p.hidden){if(p.id==='p-ex')glassGlide();continue}
     const t=document.querySelector(`[data-pop="${p.id}"]`);
     if(t){
       const r=t.getBoundingClientRect();
@@ -1608,6 +1603,62 @@ document.querySelectorAll('.pop').forEach(p=>glassPop.observe(p,{attributes:true
 const glassSize=new ResizeObserver(es=>{for(const{target:e}of es)if(glassLens)lens(e,glassAll.indexOf(e));place();glide()});
 glassAll.forEach(e=>glassSize.observe(e));
 new ResizeObserver(place).observe(view);addEventListener('resize',place);place();
+/* ---------- Umgebungslicht und Formatwechsel ----------
+   Beide zeigen dasselbe größere Bild rund um die Mitte des Motivs, unabhängig vom Format:
+   WIDE kurze Bildkanten breit und hoch. 16:9 und 9:16 sind Ausschnitte daraus (1,78), der Rest ist Luft zum Nachfedern. */
+const WIDE=1.9;
+let ambR=null,morphR=null,morphRun=null;
+function wideDraw(rend,edge,cell){
+  if(rend?.gl.isContextLost()){rend.free(false);rend=null}
+  rend??=Renderer(document.createElement('canvas'));if(!rend)return null;
+  rend.size(edge,edge);rend.shape({...S,zoom:S.zoom/WIDE});rend.color({...S,cell});return rend;
+}
+/* Umgebungslicht: immer der 16:9-Ausschnitt, damit es beim Formatwechsel stehen bleibt */
+function ambPaint(){
+  ambR=wideDraw(ambR,96,S.cell);if(!ambR)return amb.drawImage(view,0,0,48,30);
+  const w=96*16/9/WIDE,h=96/WIDE;amb.drawImage(ambR.gl.canvas,(96-w)/2,(96-h)/2,w,h,0,0,48,30);
+}
+
+/* Rahmen, der während der Bewegung über dem Bild liegt und das größere Bild beschneidet */
+const morphBox=Object.assign(document.createElement('div'),{id:'morph',hidden:true});stage.append(morphBox);
+const morphCalm=matchMedia('(prefers-reduced-motion:reduce)');
+const morphRect=()=>({x:glassView.x-stage.offsetLeft,y:glassView.y-stage.offsetTop,w:glassView.w,h:glassView.h});
+// Feder: gut eine halbe Sekunde, schwingt 1,5 % über
+const morphEase=t=>{const z=.8,o=12,d=o*Math.sqrt(1-z*z);return 1-Math.exp(-z*o*t)*(Math.cos(d*t)+z*o/d*Math.sin(d*t))};
+function morphSet(run,q){
+  const{a,b}=run,m=k=>a[k]+(b[k]-a[k])*q,w=m('w'),h=m('h'),u=Math.min(w,h);
+  run.now={x:m('x'),y:m('y'),w,h};
+  morphBox.style.cssText=`width:${w}px;height:${h}px;transform:translate(${run.now.x}px,${run.now.y}px)`;
+  run.cv.style.transform=`translate(-50%,-50%) scale(${u/run.unit})`;
+}
+function morphStop(){
+  if(!morphRun)return;
+  cancelAnimationFrame(morphRun.raf);clearTimeout(morphRun.end);morphRun=null;
+  morphBox.hidden=true;morphBox.className='';view.style.opacity='';
+}
+// Nur ein anderes Motiv bricht die Bewegung ab, das Nachschärfen der Vorschau nicht
+const morphKey=()=>JSON.stringify([S.seed,S.flow,S.zoom,S.con,S.grain,S.cell,S.rgb,S.stops,S.man.length]);
+/* apply() stellt das neue Format her; die Bewegung läuft vom sichtbaren alten zum neuen Rahmen */
+function morph(apply){
+  const from=morphRun?.now||morphRect();
+  if(!R||busy||morphCalm.matches||!from.w){apply();return}
+  morphStop();glassGlide();
+  apply();place();
+  const b=morphRect(),unit=Math.max(Math.min(from.w,from.h),Math.min(b.w,b.h)),d=view.width/view.clientWidth;
+  const edge=Math.min(2560,Math.round(unit*WIDE*d));
+  morphR=wideDraw(morphR,edge,S.cell*Math.max(view.width,view.height)/edge);if(!morphR)return;
+  const cv=morphR.gl.canvas,run=morphRun={a:from,b,unit,cv,raf:0,key:morphKey()};
+  cv.style.width=cv.style.height=unit*WIDE+'px';morphBox.replaceChildren(cv);
+  morphSet(run,0);morphBox.hidden=false;view.style.opacity=0;
+  let t0=0;
+  const step=now=>{
+    t0||=now;const t=(now-t0)/1000;
+    if(t<.75){morphSet(run,morphEase(t));run.raf=requestAnimationFrame(step);return}
+    morphSet(run,1);view.style.opacity='';morphBox.className='out';   // weich ins scharfe Endbild überblenden
+    run.end=setTimeout(morphStop,220);
+  };
+  run.raf=requestAnimationFrame(step);
+}
 /* ---------- Start ---------- */
 const startLive={done:()=>draw(true),wait:()=>busy||document.body.classList.contains('paint')};
 function startRenderer(){
