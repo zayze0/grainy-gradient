@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Grainy Gradient Generator – Free 4K Backgrounds &amp; Wallpapers</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Ga7oA6eKjEnn//cbQYIWa5QKKMIauVR+IcoHUII28aI='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-vxwYhD+klLj+OUL4TqnIxHL/K/L6zJ1oPlnBZ2SPXrE='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="Free online grainy gradient generator. Create liquid, noisy gradient backgrounds and wallpapers, bend them with a brush and download as 4K PNG or JPG. No sign-up, no watermark.">
 <meta name="robots" content="index,follow,max-image-preview:large">
@@ -701,6 +701,7 @@ function Renderer(cv,live){
       drawHeight(map);
       if(!map.exact||map.n<N)later(120);
     },
+    exact:()=>!live||map.exact&&map.n===N,   // Vorschau fertig nachgeschärft?
     async shapeTiled(s,cb){
       load(s);const px=new Uint32Array(4);let t=performance.now(),n=16;
       for(let y=0;y<h;y+=n){
@@ -787,7 +788,7 @@ function paint(){
   raf=0;if(!R||busy)return;
   if(stateLate){stateLate=false;fit()}
   if(dirtyS)R.shape(S);
-  if(dirtyS||dirtyC){if(morphRun&&morphRun.key!==morphKey())morphStop();R.color(S);ambPaint()}
+  if(dirtyS||dirtyC){if(morphRun&&morphRun.key!==morphKey())morphStop();R.color(S);ambPaint();if(!$('p-ex').hidden)morphWarm()}
   dirtyS=dirtyC=false;
 }
 function draw(s){if(s)dirtyS=true;dirtyC=true;if(!raf)raf=requestAnimationFrame(paint)}
@@ -1614,7 +1615,10 @@ function wideDraw(rend,edge,cell){
   rend.size(edge,edge);rend.shape({...S,zoom:S.zoom/WIDE});rend.color({...S,cell});return rend;
 }
 /* Umgebungslicht: immer der 16:9-Ausschnitt, damit es beim Formatwechsel stehen bleibt */
+let ambKey='';
 function ambPaint(){
+  const key=morphKey();if(key===ambKey&&ambR&&!ambR.gl.isContextLost())return;   // gleiches Motiv: nichts zu tun
+  ambKey=key;
   ambR=wideDraw(ambR,96,S.cell);if(!ambR)return amb.drawImage(view,0,0,48,30);
   const w=96*16/9/WIDE,h=96/WIDE;amb.drawImage(ambR.gl.canvas,(96-w)/2,(96-h)/2,w,h,0,0,48,30);
 }
@@ -1638,15 +1642,28 @@ function morphStop(){
 }
 // Nur ein anderes Motiv bricht die Bewegung ab, das Nachschärfen der Vorschau nicht
 const morphKey=()=>JSON.stringify([S.seed,S.flow,S.zoom,S.con,S.grain,S.cell,S.rgb,S.stops,S.man.length]);
+/* Das große Bild entsteht vorab, sobald das Export-Panel offen ist, und gilt für alle Formate.
+   So startet die Bewegung sofort, statt auf die Grafikkarte zu warten. */
+const MORPH_EDGE=1600;
+let morphHas='',morphT=0;
+function morphReady(){
+  const side=Math.min(stage.clientWidth,stage.clientHeight),d=Math.min(devicePixelRatio||1,2);
+  const edge=clamp(Math.round(side*WIDE*d),64,MORPH_EDGE),key=morphKey()+edge;
+  if(key!==morphHas||!morphR||morphR.gl.isContextLost()){
+    morphR=wideDraw(morphR,edge,S.cell*Math.max(view.width,view.height)/edge);morphHas=morphR?key:'';morphR?.gl.flush();
+  }
+  return morphR;
+}
+function morphWarm(ms=350){clearTimeout(morphT);morphT=setTimeout(()=>{if($('p-ex').hidden||morphRun||morphCalm.matches)return;if(document.body.classList.contains('paint'))return morphWarm();morphReady()},ms)}
+new MutationObserver(()=>morphWarm(500)).observe($('p-ex'),{attributes:true,attributeFilter:['hidden']});
 /* apply() stellt das neue Format her; die Bewegung läuft vom sichtbaren alten zum neuen Rahmen */
 function morph(apply){
   const from=morphRun?.now||morphRect();
   if(!R||busy||morphCalm.matches||!from.w){apply();return}
   morphStop();glassGlide();
   apply();place();
-  const b=morphRect(),unit=Math.max(Math.min(from.w,from.h),Math.min(b.w,b.h)),d=view.width/view.clientWidth;
-  const edge=Math.min(2560,Math.round(unit*WIDE*d));
-  morphR=wideDraw(morphR,edge,S.cell*Math.max(view.width,view.height)/edge);if(!morphR)return;
+  const b=morphRect(),unit=Math.max(Math.min(from.w,from.h),Math.min(b.w,b.h));
+  if(!morphReady())return;
   const cv=morphR.gl.canvas,run=morphRun={a:from,b,unit,cv,raf:0,key:morphKey()};
   cv.style.width=cv.style.height=unit*WIDE+'px';morphBox.replaceChildren(cv);
   morphSet(run,0);morphBox.hidden=false;view.style.opacity=0;
@@ -1654,13 +1671,15 @@ function morph(apply){
   const step=now=>{
     t0||=now;const t=(now-t0)/1000;
     if(t<.75){morphSet(run,morphEase(t));run.raf=requestAnimationFrame(step);return}
-    morphSet(run,1);view.style.opacity='';morphBox.className='out';   // weich ins scharfe Endbild überblenden
+    morphSet(run,1);run.still=true;
+    if(t<2.5&&R&&!R.exact()){run.raf=requestAnimationFrame(step);return}   // erst ablösen, wenn das Endbild scharf ist
+    view.style.opacity='';morphBox.className='out';   // weich ins scharfe Endbild überblenden
     run.end=setTimeout(morphStop,220);
   };
   run.raf=requestAnimationFrame(step);
 }
 /* ---------- Start ---------- */
-const startLive={done:()=>draw(true),wait:()=>busy||document.body.classList.contains('paint')};
+const startLive={done:()=>draw(true),wait:()=>busy||morphRun&&!morphRun.still||document.body.classList.contains('paint')};
 function startRenderer(){
   try{R=Renderer(view,startLive);if(!R)say('Dieser Browser unterstützt kein WebGL 2, die Vorschau bleibt leer.')}
   catch(e){R=null;say('Grafik konnte nicht starten: '+(e?.message||e))}
