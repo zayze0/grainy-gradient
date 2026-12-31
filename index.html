@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <title>Grainy Gradient Generator – Free 4K Backgrounds &amp; Wallpapers</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-DxROeXwSjpAQhJqm0SgBrkgE2+iVfBRbsQgbMZo/NmU='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-0FRUOFd9cKsGQgvOuCMVhobpLdMSS/ZujZl1PbuUyIs='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="description" content="Free online grainy gradient generator. Create liquid, noisy gradient backgrounds and wallpapers, bend them with a brush and download as 4K or 8K PNG or JPG. No sign-up, no watermark.">
+<meta name="description" content="Free online grainy gradient generator. Create liquid, noisy gradient backgrounds and wallpapers, bend them with a brush and download as 4K PNG or JPG. No sign-up, no watermark.">
 <meta name="robots" content="index,follow,max-image-preview:large">
 <meta name="theme-color" content="#0b0b0d">
 <link rel="canonical" href="https://zayze0.github.io/grainy-gradient/">
@@ -14,14 +14,14 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Grainy Gradient Generator">
 <meta property="og:title" content="Grainy Gradient Generator – Free 4K Backgrounds &amp; Wallpapers">
-<meta property="og:description" content="Free online grainy gradient generator. Create liquid, noisy gradient backgrounds and wallpapers, bend them with a brush and download as 4K or 8K PNG or JPG. No sign-up, no watermark.">
+<meta property="og:description" content="Free online grainy gradient generator. Create liquid, noisy gradient backgrounds and wallpapers, bend them with a brush and download as 4K PNG or JPG. No sign-up, no watermark.">
 <meta property="og:url" content="https://zayze0.github.io/grainy-gradient/">
 <meta property="og:image" content="https://zayze0.github.io/grainy-gradient/preview.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Liquid grainy gradient in black, blue, cream and pink">
 <meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebApplication", "name": "Grainy Gradient Generator", "url": "https://zayze0.github.io/grainy-gradient/", "description": "Free online grainy gradient generator. Create liquid, noisy gradient backgrounds and wallpapers, bend them with a brush and download as 4K or 8K PNG or JPG. No sign-up, no watermark.", "image": "https://zayze0.github.io/grainy-gradient/preview.jpg", "applicationCategory": "DesignApplication", "operatingSystem": "Any", "browserRequirements": "Requires WebGL 2", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebApplication", "name": "Grainy Gradient Generator", "url": "https://zayze0.github.io/grainy-gradient/", "description": "Free online grainy gradient generator. Create liquid, noisy gradient backgrounds and wallpapers, bend them with a brush and download as 4K PNG or JPG. No sign-up, no watermark.", "image": "https://zayze0.github.io/grainy-gradient/preview.jpg", "applicationCategory": "DesignApplication", "operatingSystem": "Any", "browserRequirements": "Requires WebGL 2", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}}</script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3ClinearGradient id='g' x1='.1' y1='0' x2='.9' y2='1'%3E%3Cstop offset='.12' stop-color='%230b0b0d'/%3E%3Cstop offset='.4' stop-color='%231f7bf2'/%3E%3Cstop offset='.6' stop-color='%23f6e6bd'/%3E%3Cstop offset='.86' stop-color='%23f7418f'/%3E%3C/linearGradient%3E%3Crect width='64' height='64' rx='15' fill='url(%23g)'/%3E%3C/svg%3E">
 <style>
@@ -254,7 +254,6 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stro
 #brushTip .hand path{fill:#fff;stroke:#111;stroke-width:1}
 @keyframes brushTipIn{from{opacity:0}}
 /* Export */
-#exportX label[hidden]{display:none}
 #exportStatus{position:fixed;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #save{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;gap:10px}
 #save>*{position:relative}
@@ -1325,7 +1324,7 @@ addEventListener('keyup',e=>{if(e.key==='Alt'){brushSetAlt(false);if(brushStroke
 /* ---------- Export ----------
    Ablauf: Zustand einfrieren -> in eigener Zeichenfläche rendern -> kodieren -> ausliefern.
    Die Vorschau hat ihren eigenen GL-Kontext und bleibt dabei lebendig, deshalb wird `busy` nicht gesetzt. */
-const EXPORT_EDGE={hd:1920,'4k':3840,'8k':7680},EXPORT_NAME={hd:'1080','4k':'4K','8k':'8K'};
+const EXPORT_EDGE={hd:1920,'4k':3840},EXPORT_NAME={hd:'1080','4k':'4K'};
 S.size??='4k';
 $('exportX').innerHTML=`<fieldset class="seg" aria-label="Größe">${Object.keys(EXPORT_EDGE).map(k=>
   `<label><input type="radio" name="size" value="${k}">${EXPORT_NAME[k]}</label>`).join('')}</fieldset>`;
@@ -1348,21 +1347,14 @@ let exportKept=null;   // fertiges, noch nicht gesichertes Bild: {key, blob}
 let exportShown=null;  // ObjectURL des Bildes in #out
 
 /* Größe */
-function export8k(s){   // nur anbieten, wenn Grafikkarte und Arbeitsspeicher es hergeben
-  const[w,h]=s.fmt.split('x').map(Number);
-  if(4*w*h>5760*5760)return false;   // Chrome begrenzt WebGL-Flächen auf 5760² Pixel: 8K geht in 16:9 und 9:16, nicht in 1:1
-  const gl=R?.gl;if(!gl||gl.isContextLost())return false;
-  const max=Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE),gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),...gl.getParameter(gl.MAX_VIEWPORT_DIMS));
-  return max>=EXPORT_EDGE['8k']&&(navigator.deviceMemory??8)>=8&&!matchMedia('(pointer:coarse)').matches;
-}
-const exportSize=s=>s.size==='8k'&&!export8k(s)||!EXPORT_EDGE[s.size]?'4k':s.size;
+const exportSize=s=>EXPORT_EDGE[s.size]?s.size:'4k';   // auch für alte Stände mit 8K
 function exportDims(s){
   const[w,h]=s.fmt.split('x').map(Number),k=EXPORT_EDGE[exportSize(s)]/Math.max(w,h);
   return[Math.round(w*k),Math.round(h*k)];
 }
 function exportSync(){
   const size=exportSize(S);
-  document.querySelectorAll('[name=size]').forEach(x=>{x.checked=x.value===size;if(x.value==='8k')x.parentElement.hidden=!export8k(S)});
+  document.querySelectorAll('[name=size]').forEach(x=>x.checked=x.value===size);
   if(!exportRun&&!['done','fail'].includes($('save').dataset.state))exportButton();
 }
 document.querySelectorAll('[name=size]').forEach(x=>x.onchange=()=>{S.size=x.value;commit()});
